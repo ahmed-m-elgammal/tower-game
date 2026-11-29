@@ -22,7 +22,8 @@ export interface CameraRig {
   zoomBy(factor: number): void;
   setBounds(minX: number, maxX: number, minZ: number, maxZ: number): void;
   setViewport(w: number, h: number): void;
-  update(): void;
+  /** Advance smoothing; `dtMs` defaults to one 60 Hz frame. */
+  update(dtMs?: number): void;
 }
 
 export function createCameraRig(aspectParam: number): CameraRig {
@@ -31,6 +32,8 @@ export function createCameraRig(aspectParam: number): CameraRig {
   const right = new THREE.Vector3();
   const up = new THREE.Vector3();
   let zoom = 1.15;
+  /** Smoothed target — wheel/pinch write here, update() eases `zoom` toward it. */
+  let targetZoom = zoom;
   let aspect: number;
   const bounds = { minX: -30, maxX: 30, minZ: -20, maxZ: 20 };
 
@@ -46,7 +49,14 @@ export function createCameraRig(aspectParam: number): CameraRig {
   const rig: CameraRig = {
     camera,
     target,
-    zoom,
+    get zoom() {
+      return zoom;
+    },
+    set zoom(v: number) {
+      zoom = targetZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, v));
+      applyFrustum();
+      clamp();
+    },
     panScreen(dxPx, dyPx, w, h) {
       const halfH = BASE_HALF_HEIGHT / zoom;
       const halfW = halfH * (w / h);
@@ -66,9 +76,8 @@ export function createCameraRig(aspectParam: number): CameraRig {
       clamp();
     },
     zoomBy(factor) {
-      zoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, zoom * factor));
-      applyFrustum();
-      clamp();
+      targetZoom = Math.min(ZOOM_MAX, Math.max(ZOOM_MIN, targetZoom * factor));
+      // Frame-rate independent smoothing happens in update().
     },
     setBounds(minX, maxX, minZ, maxZ) {
       bounds.minX = minX;
@@ -81,7 +90,14 @@ export function createCameraRig(aspectParam: number): CameraRig {
       aspect = w / h;
       applyFrustum();
     },
-    update() {
+    update(dtMs = 16.7) {
+      const t = Math.min(0.1, dtMs / 1000);
+      if (Math.abs(targetZoom - zoom) > 0.0004) {
+        zoom += (targetZoom - zoom) * (1 - Math.exp(-10 * t));
+        if (Math.abs(targetZoom - zoom) <= 0.0004) zoom = targetZoom;
+        applyFrustum();
+        clamp();
+      }
       const tilt = (TILT_DEG * Math.PI) / 180;
       camera.position.set(
         target.x,

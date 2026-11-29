@@ -9,8 +9,6 @@
 
 import * as THREE from 'three';
 
-export const ASSET_BASE = '/assets';
-
 /** Logical name -> path under /assets. */
 export const ASSETS = {
   paperTex: 'paper/paper-tex.png',
@@ -37,6 +35,13 @@ export const ASSETS = {
   swirl: 'fx/fx-swirl.png',
   pathInk: 'path/path-ink.png',
 } as const;
+
+/**
+ * Public-asset root, honoring Vite's deploy base so builds hosted under a
+ * sub-path (GitHub Pages /tower-game/) resolve textures and HUD art.
+ */
+const RAW_BASE: string = import.meta.env.BASE_URL ?? '/';
+export const ASSET_BASE = `${RAW_BASE.endsWith('/') ? RAW_BASE : `${RAW_BASE}/`}assets`;
 
 export type AssetName = keyof typeof ASSETS;
 export type AssetTextures = Record<AssetName, THREE.Texture>;

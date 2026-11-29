@@ -2,19 +2,32 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#efe6cf" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="default" />
     <meta
       name="description"
       content="Sumi Warden — a tower-defense roguelike where the factory is the battlefield, the deck is the toolbox, and you are the brush."
     />
-    <link rel="icon" type="image/png" href="/assets/ui/favicon.png" />
-    <link rel="preload" as="image" href="/assets/paper/paper-tex.png" />
-    <link
-      rel="preload"
-      as="image"
-      href="/assets/towers/tower-ink.png"
-    />
-    <title>Sumi Warden — Ink &amp; Paper (Session 2)</title>
+    <link rel="icon" type="image/png" href="./assets/ui/favicon.png" />
+    <link rel="preload" as="image" href="./assets/paper/paper-tex.png" />
+    <link rel="preload" as="image" href="./assets/towers/tower-ink.png" />
+    <title>Sumi Warden — Ink &amp; Paper</title>
+    <style>
+      /* first-paint paper tone before the bundle lands (mobile) */
+      html,
+      body {
+        background: #efe6cf;
+        margin: 0;
+        height: 100%;
+        overscroll-behavior: none;
+      }
+    </style>
   </head>
   <body>
     <div id="app"></div>

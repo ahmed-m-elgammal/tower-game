@@ -103,9 +103,22 @@ typed arrays (`chan`, `chanDir`, `lastAdmit`, `machAt`, `waitingCount`).
   FlowSim with the same tick order (identical hashes) when workers fail.
 - **Presentation** (`src/render/flowView.ts`): ribbons per adjacent channel
   pair (Chaikin strips shared with the river renderer), direction chevrons,
-  conduit gold rings, instanced drops with a paper rim, low-poly machine
-  accents (kiln ember, spinning grinder/quarry crystals, vat fill, sluice
-  bar, seat charge glow), growing puddles, and channel/machine build ghosts.
+  conduit gold rings, instanced drops with a paper rim (squash & stretch from
+  frame-to-frame velocity), low-poly machine accents (kiln ember, spinning
+  grinder/quarry crystals, vat fill, sluice bar, seat charge glow), growing
+  puddles, and channel/machine build ghosts.
+- **FX layer** (`src/render/fx.ts`, presentation-only): preallocated pools of
+  sprite particles, ground ripples and canvas-text marginalia. `app.ts` maps
+  FlowSnapshot events (`Leaked`, `Sipped`, `Built`, `Patched`, `Rejected`,
+  `Ground`, ...) to FX calls; `flowView.ts` spawns kiln smoke. Screen shake
+  decays exponentially and offsets the camera after `rig.update()`.
+- **Input** (`src/render/input.ts`): one pointer pipeline for mouse + touch —
+  single pointer drives the active tool (touch taps act on release so a
+  long-press can rotate/cancel), two pointers pinch-zoom + pan the Paper,
+  right-click stays the desktop secondary action.
+- **Camera** (`src/render/camera.ts`): zoom writes a smoothed target;
+  `update(dtMs)` eases toward it (frame-rate independent), pan clamped to the
+  Panel.
 
 Session 2 budget: the 600-drop soak averages well under the 4 ms/tick ceiling
 (tests/soak.test.ts).

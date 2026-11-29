@@ -18,6 +18,7 @@ body {
   padding: 0;
   height: 100%;
   overflow: hidden;
+  overscroll-behavior: none;
   background: #efe6cf;
   font-family: 'Iowan Old Style', 'Palatino Linotype', Georgia, 'Noto Serif SC', serif;
   color: var(--ink);
@@ -146,7 +147,6 @@ body {
   left: 14px;
   width: 300px;
   height: 74px;
-  background: url('/assets/ui/ui-scroll-banner.png') center / 100% 100% no-repeat;
   display: flex;
   flex-direction: column;
   justify-content: center;
@@ -214,12 +214,27 @@ body {
   position: relative;
   width: 152px;
   height: 64px;
-  background: url('/assets/ui/ui-scroll-banner.png') center / 100% 118% no-repeat;
   display: flex;
   align-items: center;
   gap: 8px;
   padding: 8px 16px 10px 34px;
   filter: drop-shadow(0 2px 4px rgba(43, 38, 32, 0.25));
+  animation: banner-in 0.5s cubic-bezier(0.2, 0.9, 0.3, 1.2) both;
+}
+
+.hud-elem-banner:nth-child(2) {
+  animation-delay: 0.08s;
+}
+
+@keyframes banner-in {
+  from {
+    opacity: 0;
+    transform: translateY(-10px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
 }
 
 .hud-elem-banner img {
@@ -299,7 +314,6 @@ body {
   transform: translateY(-50%);
   width: 62px;
   padding: 26px 4px 30px;
-  background: url('/assets/ui/ui-scroll-vertical.png') center / 100% 100% no-repeat;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -385,8 +399,20 @@ body {
 .hud-inkbar-track i {
   display: block;
   height: 100%;
-  background: linear-gradient(90deg, #2b2620 0%, #3a332b 70%, #6e6046 100%);
+  width: 100%;
+  background: linear-gradient(90deg, #2b2620 0%, #3a332b 55%, #6e6046 85%, #2b2620 100%);
+  background-size: 220px 100%;
   transition: width 0.4s ease;
+  animation: ink-shimmer 2.6s linear infinite;
+}
+
+@keyframes ink-shimmer {
+  from {
+    background-position: 0 0;
+  }
+  to {
+    background-position: 220px 0;
+  }
 }
 
 /* --- hand of cards (bottom-center) ----------------------------------------------- */
@@ -487,23 +513,24 @@ body {
   position: absolute;
   bottom: 172px;
   left: 50%;
-  transform: translateX(-50%) translateY(8px);
+  transform: translateX(-50%) translateY(10px) rotate(-0.5deg);
   padding: 8px 18px;
   background: var(--panel);
   border: 1px solid var(--edge);
-  border-radius: 3px;
+  border-radius: 3px 12px 3px 10px;
   font-size: 13px;
   opacity: 0;
   transition:
-    opacity 0.4s ease,
-    transform 0.4s ease;
+    opacity 0.35s ease,
+    transform 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.15);
   max-width: 70vw;
   pointer-events: none;
+  box-shadow: 2px 3px 8px rgba(30, 26, 20, 0.16);
 }
 
 .hud-toast.show {
   opacity: 1;
-  transform: translateX(-50%) translateY(0);
+  transform: translateX(-50%) translateY(0) rotate(-0.5deg);
 }
 
 /* ---------------------------------------------------------------------------
@@ -710,4 +737,343 @@ body {
 .hud-stock,
 .hud-help {
   transition: opacity 0.25s ease;
+}
+
+/* ---------------------------------------------------------------------------
+   Feel pass — FX flash, toolbox juice, stock chips, mobile bar, responsive
+--------------------------------------------------------------------------- */
+
+/* vignette flash (leaks, refusals, patches) */
+.fx-flash {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  opacity: 0;
+  z-index: 30;
+  mix-blend-mode: multiply;
+}
+
+/* toolbox juice: press squish, stamp-in selection, affordability dimming */
+.hud-tool:active {
+  transform: translateY(1px) scale(0.93);
+}
+
+.hud-tool.active {
+  animation: tool-stamp 0.22s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+@keyframes tool-stamp {
+  0% {
+    transform: scale(1.14) rotate(-1.5deg);
+  }
+  100% {
+    transform: scale(1) rotate(0);
+  }
+}
+
+.hud-tool.cant-afford {
+  opacity: 0.42;
+  filter: grayscale(0.85);
+}
+
+.hud-tool.cant-afford b::after {
+  content: ' ·';
+  color: var(--vermilion);
+}
+
+.hud-hue:active {
+  transform: scale(0.96);
+}
+
+/* stock chips: pulse on gains, rising +N marginalia */
+.hud-chip {
+  position: relative;
+  transition: transform 0.15s ease;
+}
+
+.hud-chip.pop {
+  animation: chip-pop 0.34s cubic-bezier(0.2, 0.9, 0.3, 1.4);
+}
+
+.hud-chip.popping em {
+  box-shadow:
+    inset 0 0 3px rgba(255, 255, 255, 0.4),
+    0 0 7px rgba(201, 151, 58, 0.55);
+}
+
+@keyframes chip-pop {
+  0% {
+    transform: scale(1.32);
+  }
+  60% {
+    transform: scale(0.94);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+.hud-plus {
+  position: absolute;
+  top: -6px;
+  right: -8px;
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--gold);
+  text-shadow: 0 1px 0 rgba(255, 252, 240, 0.9);
+  pointer-events: none;
+  animation: plus-rise 0.9s ease-out both;
+}
+
+@keyframes plus-rise {
+  0% {
+    opacity: 0;
+    transform: translateY(4px);
+  }
+  25% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    transform: translateY(-14px);
+  }
+}
+
+/* wave label breathes while the ink flows */
+.hud-wave-label {
+  animation: label-breathe 3.4s ease-in-out infinite;
+}
+
+@keyframes label-breathe {
+  0%,
+  100% {
+    opacity: 0.78;
+  }
+  50% {
+    opacity: 1;
+  }
+}
+
+/* loading veil: gentle ink rise */
+.loading-card {
+  animation: veil-rise 0.6s cubic-bezier(0.2, 0.9, 0.3, 1.1) both;
+}
+
+@keyframes veil-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+
+/* --- mobile action bar (touch devices) -------------------------------------- */
+.hud-mobile {
+  display: none;
+  position: absolute;
+  bottom: 14px;
+  right: 14px;
+  flex-direction: column;
+  gap: 7px;
+  z-index: 12;
+}
+
+.hud.touch .hud-mobile {
+  display: flex;
+}
+
+.hud-mob {
+  width: 48px;
+  height: 48px;
+  border-radius: 50% 44% 50% 44%;
+  background: rgba(248, 242, 226, 0.94);
+  border: 1.5px solid rgba(43, 38, 32, 0.45);
+  box-shadow: 2px 3px 8px rgba(30, 26, 20, 0.22);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: #2b2620;
+  transition:
+    transform 0.1s ease,
+    background 0.15s ease;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.hud-mob svg {
+  width: 22px;
+  height: 22px;
+}
+
+.hud-mob b {
+  font-size: 16px;
+  font-weight: 700;
+}
+
+.hud-mob:active {
+  transform: scale(0.9);
+  background: #2b2620;
+  color: #f3ecda;
+}
+
+.hud-mob.active {
+  background: #2b2620;
+  color: #f3ecda;
+}
+
+.hud.touch .hud-help {
+  bottom: auto;
+  top: 88px;
+  max-width: 70vw;
+  white-space: normal;
+  text-align: center;
+  pointer-events: none;
+  animation: help-fade 1.2s ease 9s forwards;
+}
+
+@keyframes help-fade {
+  to {
+    opacity: 0;
+  }
+}
+
+/* short screens (landscape phones): lay the bar out horizontally */
+@media (max-height: 520px) {
+  .hud-mobile {
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-end;
+    max-width: 320px;
+    bottom: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .hud-mob {
+    width: 42px;
+    height: 42px;
+  }
+
+  .hud.touch .hud-help {
+    display: none;
+  }
+}
+
+/* --- small screens ----------------------------------------------------------- */
+@media (max-width: 900px) {
+  .hud-wave {
+    width: 240px;
+    height: 62px;
+    padding: 4px 38px 8px;
+  }
+
+  .hud-wave-pips i {
+    width: 13px;
+    height: 13px;
+  }
+
+  .hud-elem-banner {
+    width: 132px;
+    height: 54px;
+    padding: 6px 10px 8px 26px;
+  }
+
+  .hud-elem-banner img {
+    width: 26px;
+    height: 26px;
+  }
+
+  .hud-toolbox {
+    width: 170px;
+    top: 100px;
+    left: 10px;
+    padding: 8px;
+  }
+
+  .hud-stock {
+    right: 10px;
+    top: 96px;
+    min-width: 128px;
+  }
+
+  .hud-debug {
+    display: none;
+  }
+
+  .hud-toast {
+    bottom: 210px;
+    font-size: 12px;
+    max-width: 88vw;
+  }
+
+  .hud-hearts img {
+    width: 24px;
+    height: 24px;
+  }
+
+  .hud-inkbar-track {
+    width: 150px;
+  }
+}
+
+@media (max-width: 560px) {
+  .hud-elements {
+    top: 76px;
+    gap: 8px;
+  }
+
+  .hud.touch .hud-help {
+    top: 128px;
+  }
+
+  .hud-elem-banner {
+    width: 112px;
+    height: 46px;
+  }
+
+  .hud-wheel {
+    width: 64px;
+    height: 64px;
+  }
+
+  .hud-toolbox {
+    top: 148px;
+    width: 156px;
+  }
+
+  .hud-stock {
+    top: 148px;
+  }
+
+  .hud-mobile {
+    bottom: 10px;
+    right: 10px;
+    gap: 6px;
+  }
+
+  .hud-mob {
+    width: 44px;
+    height: 44px;
+  }
+
+  .hud-help {
+    max-width: 62vw;
+    white-space: normal;
+    text-align: center;
+  }
+}
+
+/* respect reduced-motion preferences */
+@media (prefers-reduced-motion: reduce) {
+  .hud-wave-label,
+  .hud-inkbar-track i {
+    animation: none;
+  }
+
+  .hud-elem-banner,
+  .loading-card {
+    animation: none;
+  }
 }

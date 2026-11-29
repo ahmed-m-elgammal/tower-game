@@ -22,9 +22,11 @@ import { attachControls, type Controls, type ToolName } from './render/input';
 import { buildMapScene, type MapScene } from './render/terrain';
 import { buildDressing, riverPath, type Dressing } from './render/dressing';
 import { buildActors, type Actors } from './render/actors';
-import { createFlowView, type FlowView } from './render/flowView';
+import { createFlowView, substanceColor, type FlowView } from './render/flowView';
+import { createFx, type FxLayer } from './render/fx';
+import { HUE_COLORS } from './render/palette';
 import { loadAssets, type AssetTextures } from './render/assets';
-import { createHud, type Hud } from './ui/hud';
+import { createHud, type Hud, type MobileAction } from './ui/hud';
 import { createSimClient, type SimClient } from './worker/client';
 
 export interface GameOptions {
@@ -102,7 +104,13 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
   const hud: Hud = createHud(container, {
     onSelectToolKey: (key) => selectToolKey(key),
     onCycleHue: () => cycleHue(),
+    onMobileAction: (action) => mobileAction(action),
   });
+  const isCoarse =
+    typeof window.matchMedia === 'function' && window.matchMedia('(pointer: coarse)').matches;
+  hud.setTouch(isCoarse);
+  const fx: FxLayer = createFx(container);
+  scene.add(fx.group);
   const veil = showLoading(container);
 
   // --- assets ----------------------------------------------------------------
@@ -129,12 +137,17 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
   let tool: ToolName = 'channel';
   let machineKind: keyof typeof MachineKind | null = null;
   let hue = 0;
+  /** Toolbox row to restore when the mobile Pan button is toggled off. */
+  let savedToolKey = '1';
 
   const lastSnapshot = (): FlowSnapshot | null => client?.latest ?? null;
 
   function selectToolKey(key: string): void {
     toolKey = key;
-    if (key === '1') {
+    if (key === 'pan') {
+      tool = 'pan';
+      machineKind = null;
+    } else if (key === '1') {
       tool = 'channel';
       machineKind = null;
     } else if (key === '0') {
@@ -160,9 +173,11 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
     controls?.setTool(tool);
     const label = key === '1' ? 'Channel' : MACHINE_BY_KEY[key]?.name ?? key;
     hud.toast(
-      tool === 'channel'
-        ? 'Channel tool — drag to paint a channel (1 Black per tile).'
-        : `${label} selected — click the Paper to place.`,
+      tool === 'pan'
+        ? 'Pan mode — drag the Paper to move. Tap Pan again to return to the brush.'
+        : tool === 'channel'
+          ? 'Channel tool — drag to paint a channel (1 Black per tile).'
+          : `${label} selected — tap the Paper to place.`,
     );
   }
 
@@ -170,6 +185,48 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
     hue = (hue + 1) % 5;
     hud.setHue(hue);
     hud.toast(`Hue: Water Wood Fire Earth Metal`.split(' ')[hue] + ' — filters pass it, Seats sip it.');
+  }
+
+  // --- mobile action bar -------------------------------------------------------
+  function toggleFullscreen(): void {
+    if (document.fullscreenElement) {
+      void document.exitFullscreen().catch(() => {});
+    } else {
+      void document.documentElement.requestFullscreen().catch(() => {});
+    }
+  }
+
+  function toggleSurge(): void {
+    if (!actors) return;
+    const next = !actors.group.visible || !actors.group.children.some((c) => c.visible);
+    actors.toggleDemo(next);
+    hud.toast(next ? 'The Bleed stirs — demo surge marching.' : 'Demo surge dismissed.');
+  }
+
+  function mobileAction(action: MobileAction): void {
+    if (action === 'pan') {
+      if (tool !== 'pan') {
+        savedToolKey = toolKey;
+        selectToolKey('pan');
+        hud.setPanMode(true);
+      } else {
+        selectToolKey(savedToolKey);
+        hud.setPanMode(false);
+      }
+    } else if (action === 'zoomIn') {
+      rig.zoomBy(1.3);
+    } else if (action === 'zoomOut') {
+      rig.zoomBy(1 / 1.3);
+    } else if (action === 'cancel') {
+      selectToolKey(tool === 'pan' ? savedToolKey : '1');
+      hud.setPanMode(false);
+    } else if (action === 'demo') {
+      buildDemo();
+    } else if (action === 'surge') {
+      toggleSurge();
+    } else if (action === 'fullscreen') {
+      toggleFullscreen();
+    }
   }
 
   // --- ghost helpers -----------------------------------------------------------
@@ -444,7 +501,7 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
       flowView.dispose();
     }
     client?.dispose();
-    flowView = createFlowView(map.world, (x, y) => mapScene!.tileToWorld(x, y));
+    flowView = createFlowView(map.world, (x, y) => mapScene!.tileToWorld(x, y), fx);
     scene.add(flowView.group);
     mapScene = buildMapScene(map, tex);
     scene.add(mapScene.group);
@@ -618,15 +675,11 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
     return `(${tile.x},${tile.y}) ${names[world.terrain[i]]} · tier ${world.elevation[i]}${extra}`;
   }
 
-  // --- demo surge toggle (presentation only) ---------------------------------
+  // --- debug keys (presentation only) ------------------------------------------
   const onKeyDown = (e: KeyboardEvent): void => {
     const k = e.key.toLowerCase();
     if (k === 'e') {
-      if (actors) {
-        const next = !actors.group.visible || !actors.group.children.some((c) => c.visible);
-        actors.toggleDemo(next);
-        hud.toast(next ? 'The Bleed stirs — demo surge marching.' : 'Demo surge dismissed.');
-      }
+      toggleSurge();
     } else if (k === 'b') {
       buildDemo();
     } else if (k === 'k') {
@@ -661,6 +714,11 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
   let raf = 0;
   let last = performance.now();
   let fpsEma = 0;
+  let lastBlackStock = -1;
+
+  /** Tile index → world position for FX placement. */
+  const tileWorldPos = (i: number): THREE.Vector3 | null =>
+    map && mapScene ? mapScene.tileToWorld(i % map.world.width, (i / map.world.width) | 0) : null;
 
   const frame = (now: number): void => {
     const dtMs = Math.min(200, Math.max(0, now - last));
@@ -674,8 +732,12 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
     const snap = lastSnapshot();
     if (snap && flowView && client) {
       const xy = client.interpolatedXY(alpha);
-      flowView.update(snap, alpha, xy);
+      flowView.update(snap, alpha, xy, dtMs);
       hud.setStock(snap.stock);
+      if (snap.stock[0] !== lastBlackStock) {
+        lastBlackStock = snap.stock[0];
+        hud.setAffordable(lastBlackStock);
+      }
       hud.setTelemetry({
         drops: snap.dropCount,
         waiting: snap.waiting,
@@ -683,7 +745,80 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
         tickMs: snap.tickMs,
         mode: simMode,
       });
+
+      // --- snapshot events → presentation FX (throttled where floods) ------
+      let groundSplashes = 0;
       for (const ev of snap.events) {
+        const p = tileWorldPos(ev.i);
+        switch (ev.t) {
+          case EvCode.Built:
+            if (p) {
+              fx.burst(p.x, p.z, 0x2b2620, 12);
+              fx.puff(p.x, p.z, 0x4a453d, 0.8);
+              fx.shake(0.05);
+            }
+            break;
+          case EvCode.Channel:
+            if (p) fx.dab(p.x, p.z, 0x232028);
+            break;
+          case EvCode.Conduit:
+            if (p) {
+              fx.sparkle(p.x, p.z, 0xd8b45a, 12);
+              fx.ripple(p.x, p.z, 0xd8b45a, 0.85);
+            }
+            break;
+          case EvCode.Erased:
+            if (p) fx.poof(p.x, p.z);
+            break;
+          case EvCode.Toggled:
+          case EvCode.Rotated:
+            if (p) fx.puff(p.x, p.z, 0x6a645c, 0.5);
+            break;
+          case EvCode.Patched:
+            if (p) {
+              fx.heal(p.x, p.z);
+              fx.flash('#d8b45a', 0.08);
+            }
+            break;
+          case EvCode.Leaked:
+            if (p) {
+              fx.splash(p.x, p.z, 0x232028, 1.15);
+              fx.shake(0.17);
+              fx.flash('#a04030', 0.2);
+            }
+            break;
+          case EvCode.Ash:
+            if (p) fx.puff(p.x, p.z, 0x55504b, 0.95);
+            break;
+          case EvCode.VatLost:
+            if (p) fx.splash(p.x, p.z, 0x232028, 0.7);
+            break;
+          case EvCode.Sipped:
+            if (p) {
+              const c = HUE_COLORS[ev.v] ?? 0xd8b45a;
+              fx.sparkle(p.x, p.z, c, 10);
+              fx.floatText(p.x, p.z, '+Charge', '#c9973a');
+            }
+            break;
+          case EvCode.Ground:
+            if (p && groundSplashes < 5) {
+              groundSplashes++;
+              fx.sparkle(p.x, p.z, substanceColor(ev.v), 6);
+            }
+            break;
+          case EvCode.VatFull:
+            if (p) fx.floatText(p.x, p.z, 'vat full', '#bf3f2c');
+            break;
+          case EvCode.Exhausted:
+            if (p) fx.puff(p.x, p.z, 0x8a8378, 0.6);
+            break;
+          case EvCode.Rejected:
+            fx.shake(0.07);
+            fx.flash('#bf3f2c', 0.12);
+            break;
+          default:
+            break;
+        }
         if (ev.t === EvCode.Rejected) {
           const reasons = [
             '',
@@ -702,7 +837,9 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
       }
     }
     actors?.update(dtMs);
-    rig.update();
+    rig.update(dtMs);
+    fx.update(dtMs, rig.target);
+    fx.applyShake(rig.camera);
     renderer.render(scene, rig.camera);
     hud.frame({ tick, fps: fpsEma });
     raf = requestAnimationFrame(frame);
@@ -721,7 +858,11 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
   resize();
 
   loadMap(seed, biomeId);
-  hud.toast('Session 2 — paint channels (drag with key 1), seat machines, watch the ink flow. B builds a demo.');
+  hud.toast(
+    isCoarse
+      ? 'Paint channels (key 1 or the toolbox), seat machines, watch the ink flow. Two fingers pan and pinch-zoom.'
+      : 'Paint channels (drag with key 1), seat machines, watch the ink flow. B builds a demo.',
+  );
   raf = requestAnimationFrame(frame);
 
   return {
@@ -735,6 +876,7 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
       dressing?.dispose();
       actors?.dispose();
       flowView?.dispose();
+      fx.dispose();
       hud.dispose();
       renderer.dispose();
       renderer.domElement.remove();

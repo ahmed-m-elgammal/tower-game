@@ -29,6 +29,27 @@ Goal: the factory. One substance, flowing.
 - ✅ Drop-flow Web Worker + budget sim tick ≤ 4 ms (§18.2)
 - ✅ Playwright smoke test; sim soak test (600 drops, hash stability)
 
+## Session 2c — Game feel and mobile ✅
+
+Goal: the same factory, but it moves, splashes and responds like a real game —
+and plays on a phone. Presentation-only; the deterministic sim is untouched.
+
+- ✅ FX layer (`src/render/fx.ts`): pooled splashes, sparkles, ripples, puffs,
+  heal/erase poofs, floating brush marginalia, ambient ink motes + petals,
+  screen shake, vignette flash — all driven by FlowSnapshot events
+- ✅ Drop squash & stretch along travel direction + bob; machine idle
+  animations (grinder activity spin, kiln ember + smoke, quarry bob, Vat
+  wobble, Sluice glide, Seat charge pulse, stall shiver) and spawn pop
+- ✅ Camera: eased zoom (wheel/pinch/buttons), leak shake kicks
+- ✅ HUD juice: count-up stock chips with pop + "+N", shimmering ink gauge,
+  affordability dimming, stamp-in tool selection, brush-tilt toasts
+- ✅ Touch support: one finger = tool, two fingers = pinch + pan, long-press =
+  rotate/cancel (+haptics), deferred tap actions, mobile action bar
+  (pan/zoom/rotate/demo/surge/fullscreen), responsive phone layout,
+  `touch-action`/`overscroll` guards, relative asset base
+- ✅ Deploy: GitHub Pages workflow (`.github/workflows/deploy.yml`), Playwright
+  touch/gesture + FX verification scripts (`scripts/*-check.mjs`)
+
 ## Session 3 — The Brush and the Bleed
 
 Goal: first full combat loop on one Panel.

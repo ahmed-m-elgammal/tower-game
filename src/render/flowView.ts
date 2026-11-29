@@ -17,6 +17,7 @@ import { inkHue, isInk, Substance } from '../sim/substances';
 import type { World } from '../sim/world';
 import { HUE_COLORS } from './palette';
 import { buildRibbonGeometry } from './dressing';
+import type { FxLayer } from './fx';
 
 /** Substance → display color (GDD §16.1 readability hierarchy). */
 export function substanceColor(sub: number): number {
@@ -62,15 +63,33 @@ export interface GhostState {
 interface MachineRig {
   body: THREE.Group;
   spinner?: THREE.Object3D;
+  /** Object that bobs up/down without spinning. */
+  bob?: THREE.Object3D;
   sluiceBar?: THREE.Mesh;
   fill?: THREE.Mesh;
   chargeGlow?: THREE.Mesh;
+  emberMat?: THREE.MeshBasicMaterial;
+  lensMat?: THREE.MeshBasicMaterial;
   stallRing?: THREE.Object3D;
+  /** Base world position (stall shake restores to this). */
+  bx: number;
+  by: number;
+  bz: number;
+  /** Presentation-only phase so identical machines don't animate in sync. */
+  phase: number;
+  /** Accumulated spin (activity-driven speed integration). */
+  spin: number;
+  /** Sluice bar smoothed height. */
+  barY: number;
+  /** Kiln smoke timer. */
+  smokeT: number;
+  /** performance.now() birth time for the spawn pop. */
+  bornAt: number;
 }
 
 export interface FlowView {
   group: THREE.Group;
-  update(snapshot: FlowSnapshot, alpha: number, dropXY: Float32Array): void;
+  update(snapshot: FlowSnapshot, alpha: number, dropXY: Float32Array, dtMs: number): void;
   setGhost(ghost: GhostState): void;
   dispose(): void;
 }
@@ -78,6 +97,7 @@ export interface FlowView {
 export function createFlowView(
   world: World,
   tileToWorld: (x: number, y: number) => THREE.Vector3,
+  fx?: FxLayer,
 ): FlowView {
   const group = new THREE.Group();
   const disposables: Array<{ dispose(): void }> = [];
@@ -227,7 +247,17 @@ export function createFlowView(
     const bodyMat = new THREE.MeshBasicMaterial({ color: MACHINE_BODY[mv.kind] ?? 0x333333 });
     const hueMat = new THREE.MeshBasicMaterial({ color: HUE_COLORS[mv.hue] ?? 0x333333 });
     disposables.push(bodyMat, hueMat);
-    const rig: MachineRig = { body };
+    const rig: MachineRig = {
+      body,
+      bx: p.x,
+      by: p.y,
+      bz: p.z,
+      phase: Math.random() * Math.PI * 2,
+      spin: Math.random() * Math.PI * 2,
+      barY: mv.open ? 0.24 : 0.1,
+      smokeT: 0.3 + Math.random() * 0.6,
+      bornAt: performance.now() / 1000,
+    };
 
     switch (mv.kind) {
       case MachineKind.Kiln: {
@@ -237,6 +267,7 @@ export function createFlowView(
         const ember = new THREE.Mesh(flat(new THREE.CircleGeometry(0.15, 10)), hueMat);
         ember.position.y = 0.335;
         body.add(ember);
+        rig.emberMat = ember.material as THREE.MeshBasicMaterial;
         break;
       }
       case MachineKind.Quarry: {
@@ -247,6 +278,7 @@ export function createFlowView(
         crystal.position.y = 0.34;
         body.add(crystal);
         rig.spinner = crystal;
+        rig.bob = crystal;
         break;
       }
       case MachineKind.Grinder: {
@@ -274,6 +306,7 @@ export function createFlowView(
         const fork = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.38, 3), hueMat);
         fork.position.y = 0.22;
         body.add(fork);
+        rig.spinner = fork;
         break;
       }
       case MachineKind.Filter: {
@@ -284,6 +317,7 @@ export function createFlowView(
         const lens = new THREE.Mesh(flat(new THREE.CircleGeometry(0.12, 12)), hueMat);
         lens.position.y = 0.155;
         body.add(lens);
+        rig.lensMat = lens.material as THREE.MeshBasicMaterial;
         break;
       }
       case MachineKind.Sluice: {
@@ -297,6 +331,7 @@ export function createFlowView(
         const dew = new THREE.Mesh(new THREE.SphereGeometry(0.15, 10, 8), hueMat);
         dew.position.y = 0.16;
         body.add(dew);
+        rig.bob = dew;
         break;
       }
       case MachineKind.Seat: {
@@ -385,11 +420,24 @@ export function createFlowView(
   const m4 = new THREE.Matrix4();
   const q = new THREE.Quaternion();
   const v3 = new THREE.Vector3();
-  const one = new THREE.Vector3(1, 1, 1);
+  const s3 = new THREE.Vector3();
+  const upAxis = new THREE.Vector3(0, 1, 0);
+  /** Previous render-frame positions for squash & stretch. */
+  const prevXY = new Float32Array(FLOW.drop.maxDrops * 2);
+  const prevValid = new Uint8Array(FLOW.drop.maxDrops);
+  let havePrevSnapshot = false;
+
+  /** Ease-out-back overshoot for the machine spawn pop. */
+  const easeOutBack = (k: number): number => {
+    const c1 = 1.70158;
+    const c3 = c1 + 1;
+    const x = k - 1;
+    return 1 + c3 * x * x * x + c1 * x * x;
+  };
 
   return {
     group,
-    update(snapshot: FlowSnapshot, alpha: number, dropXY: Float32Array): void {
+    update(snapshot: FlowSnapshot, alpha: number, dropXY: Float32Array, dtMs = 16.7): void {
       if (snapshot.chan && snapshot.chanDir) {
         chan = snapshot.chan;
         chanDir = snapshot.chanDir;
@@ -401,43 +449,134 @@ export function createFlowView(
       }
       syncPuddles(snapshot);
 
-      // --- drops (client-interpolated positions) ----------------------------
+      const dt = Math.min(0.1, Math.max(0.0001, dtMs / 1000));
+      const now = performance.now() / 1000;
+
+      // --- drops (client-interpolated positions + squash & stretch) --------
       const n = Math.min(snapshot.dropCount, dropXY.length / 2);
       dropMesh.count = n;
       rimMesh.count = n;
       for (let i = 0; i < n; i++) {
         const x = dropXY[i * 2] - world.width / 2 + 0.5;
         const z = dropXY[i * 2 + 1] - world.height / 2 + 0.5;
-        m4.compose(v3.set(x, 0.1, z), q.identity(), one);
+        // Speed estimate from the previous render frame stretches the drop
+        // along its travel direction; idle drops relax back to round.
+        let stretch = 1;
+        let yaw = 0;
+        if (havePrevSnapshot && prevValid[i] === 1) {
+          const dx = x - prevXY[i * 2];
+          const dz = z - prevXY[i * 2 + 1];
+          const dist = Math.hypot(dx, dz);
+          if (dist > 0.004) {
+            const speed = Math.min(7, dist / dt); // world units / s
+            stretch = Math.min(1.75, 1 + speed * 0.13);
+            yaw = -Math.atan2(dz, dx);
+          }
+        }
+        prevXY[i * 2] = x;
+        prevXY[i * 2 + 1] = z;
+        prevValid[i] = 1;
+        const bob = Math.sin(now * 6.5 + i * 1.7) * 0.014;
+        q.setFromAxisAngle(upAxis, yaw);
+        s3.set(stretch, 1, 1 / stretch);
+        m4.compose(v3.set(x, 0.1 + bob, z), q, s3);
         dropMesh.setMatrixAt(i, m4);
+        q.setFromAxisAngle(upAxis, yaw);
+        s3.set(1 + (stretch - 1) * 0.4, 1, 1 / (1 + (stretch - 1) * 0.4));
+        m4.compose(v3.set(x, 0.1 + bob * 0.5, z), q, s3);
         rimMesh.setMatrixAt(i, m4);
         dropColor.setHex(substanceColor(snapshot.dropSub[i]));
         dropMesh.setColorAt(i, dropColor);
       }
+      for (let i = n; i < prevValid.length; i++) prevValid[i] = 0;
+      havePrevSnapshot = true;
       dropMesh.instanceMatrix.needsUpdate = true;
       rimMesh.instanceMatrix.needsUpdate = true;
       if (dropMesh.instanceColor) dropMesh.instanceColor.needsUpdate = true;
 
       // --- machine dynamics --------------------------------------------------
-      const t = snapshot.simTime;
       for (const mv of snapshot.machines) {
         const rig = rigs.get(mv.eid);
         if (!rig) continue;
-        if (rig.spinner) rig.spinner.rotation.y = t * 1.6;
-        if (rig.sluiceBar) rig.sluiceBar.position.y = mv.open ? 0.24 : 0.1;
+
+        // spawn pop (scale overshoot on placement / rebuild)
+        const age = now - rig.bornAt;
+        if (age < 0.42) {
+          rig.body.scale.setScalar(Math.max(0.15, easeOutBack(Math.min(1, age / 0.42))));
+        } else if (rig.body.scale.x !== 1) {
+          rig.body.scale.setScalar(1);
+        }
+
+        // stall shake
+        if (mv.stall === 1) {
+          rig.body.position.set(
+            rig.bx + Math.sin(now * 43 + rig.phase) * 0.017,
+            rig.by,
+            rig.bz + Math.cos(now * 37 + rig.phase) * 0.012,
+          );
+        } else if (rig.body.position.x !== rig.bx || rig.body.position.z !== rig.bz) {
+          rig.body.position.set(rig.bx, rig.by, rig.bz);
+        }
+
+        if (rig.spinner) {
+          if (mv.kind === MachineKind.Grinder) {
+            // Roll faster the fuller its buffers are.
+            const activity = Math.min(1, (mv.waterBuf + mv.pigBuf) * 0.45);
+            rig.spin += dt * (0.7 + 8.5 * activity);
+            rig.spinner.rotation.y = rig.spin;
+            rig.spinner.rotation.z = Math.sin(now * 10 + rig.phase) * 0.05 * activity;
+          } else if (mv.kind === MachineKind.Quarry) {
+            rig.spin += dt * 1.5;
+            rig.spinner.rotation.y = rig.spin;
+          } else if (mv.kind === MachineKind.Splitter) {
+            rig.spinner.rotation.y = Math.sin(now * 1.7 + rig.phase) * 0.55;
+          } else {
+            rig.spinner.rotation.y = now * 1.6;
+          }
+        }
+        if (rig.bob) {
+          rig.bob.position.y =
+            mv.kind === MachineKind.Quarry
+              ? 0.34 + Math.sin(now * 2.1 + rig.phase) * 0.05
+              : 0.16 + Math.sin(now * 2.4 + rig.phase) * 0.035;
+        }
+        if (rig.sluiceBar) {
+          const want = mv.open ? 0.24 : 0.1;
+          rig.barY += (want - rig.barY) * Math.min(1, dt * 12);
+          rig.sluiceBar.position.y = rig.barY;
+        }
         if (rig.fill) {
-          const s = Math.max(0.12, mv.fill);
+          const s = Math.max(0.12, mv.fill) * (1 + 0.045 * Math.sin(now * 3.3 + rig.phase));
           rig.fill.scale.set(s, 1, s);
+        }
+        if (rig.emberMat) {
+          rig.emberMat.opacity = 0.72 + 0.28 * Math.sin(now * 9 + rig.phase);
+          rig.smokeT -= dt;
+          if (rig.smokeT <= 0 && fx) {
+            rig.smokeT = 0.75 + Math.random() * 0.55;
+            fx.puff(rig.bx + (Math.random() - 0.5) * 0.16, rig.bz + (Math.random() - 0.5) * 0.16, 0x56514b, 0.6);
+          }
+        }
+        if (rig.lensMat) {
+          rig.lensMat.transparent = true;
+          rig.lensMat.opacity = 0.62 + 0.38 * Math.sin(now * 2.6 + rig.phase) * 0.5 + 0.19;
         }
         if (rig.chargeGlow) {
           const mat = rig.chargeGlow.material as THREE.MeshBasicMaterial;
-          mat.opacity = 0.1 + 0.16 * (mv.charge / mv.chargeCap) + 0.04 * Math.sin(t * 4);
+          mat.opacity = 0.1 + 0.16 * (mv.charge / mv.chargeCap) + 0.05 * Math.sin(now * 4 + rig.phase);
         }
         if (rig.stallRing) {
-          // Stalled machines flash toward cinnabar; exhausted idles stay calm.
+          (rig.stallRing as THREE.Mesh).rotation.z += dt * 0.7;
           const mat = (rig.stallRing as THREE.Mesh).material as THREE.MeshBasicMaterial;
           const wantStall = mv.stall === 1;
-          mat.color.setHex(wantStall ? 0xa04030 : HUE_COLORS[mv.hue] ?? 0x333333);
+          if (wantStall) {
+            mat.color.setHex(0xa04030);
+            mat.transparent = true;
+            mat.opacity = 0.55 + 0.45 * Math.abs(Math.sin(now * 6.5));
+          } else {
+            mat.color.setHex(HUE_COLORS[mv.hue] ?? 0x333333);
+            mat.opacity = 1;
+          }
         }
       }
       void alpha; // positions arrive already interpolated

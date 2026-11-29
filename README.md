@@ -6,18 +6,44 @@ You are a wandering calligrapher-warrior who paints a defense onto a scroll. Ink
 
 ![CI](https://github.com/ahmed-m-elgammal/tower-game/actions/workflows/ci.yml/badge.svg)
 
+**Play the demo:** <https://ahmed-m-elgammal.github.io/tower-game/> — every push to `main` rebuilds and redeploys it (`.github/workflows/deploy.yml`).
+
 Full design: [`docs/GDD.md`](docs/GDD.md) · Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
-## Status — Session 2 of 6 complete (ink flow economy)
+## Status — Session 2 of 6 complete (+ game-feel & mobile pass)
 
 | Session | Scope | State |
 | ------- | ----- | ----- |
 | 1       | Foundation: deterministic sim core, procedural Panel generation, ink gray-box renderer, CI | shipped |
 | 2a      | Art pass: full sumi-e asset set, washi paper tiles, ink-channel ribbons, painted HUD, demo surge | shipped |
-| **2b**  | **Ink flow economy: bitECS drops & machines, drag channels, back-pressure, Kiln/Quarry/Grinder/Vat, splitters/filters/sluices, Sip & Shift seats, flow worker, Playwright smoke** | shipped |
+| 2b      | Ink flow economy: bitECS drops & machines, drag channels, back-pressure, Kiln/Quarry/Grinder/Vat, splitters/filters/sluices, Sip & Shift seats, flow worker, Playwright smoke | shipped |
+| **2c**  | **Game feel & mobile: FX particle layer, drop squash & stretch, machine idle animations, camera shake + smoothed zoom, HUD juice (count-up stock chips, affordability dimming), touch controls (pinch/two-finger pan/long-press/mobile bar), GitHub Pages deploy** | shipped |
 | 3       | Hero kit, statuses & reactions, Blots faction, Surge Director, one playable Panel | planned |
 | 4       | The deck: hand cycle, glyph/radical/dip/technique cards, Card Press, Breath | planned |
 | 5       | Run structure, wet-canvas shader, pentatonic audio, onboarding, packaging | planned |
+
+### The feel pass (Session 2c, presentation-only)
+
+Everything below reads sim events; the deterministic sim is untouched.
+
+- **FX layer** (`src/render/fx.ts`): pooled ink splashes, sparkle bursts,
+  expanding ripples, smoke puffs, erase/heal poofs, rising brush marginalia
+  ("+Charge", "vat full"), ambient ink motes and drifting petals, screen
+  shake and a vignette flash for leaks and refusals.
+- **Drops** squash and stretch along their travel direction and bob on the
+  Paper; machines idle-animate (grinder rolls with buffered work, kiln embers
+  flicker + smoke, quarry crystals bob, Vat fills wobble, Sluice bars glide,
+  Seats pulse with charge, stalled machines shiver red) and pop in with an
+  ease-out-back stamp when placed.
+- **Camera**: wheel/pinch zoom eases toward its target; leaks kick the camera.
+- **HUD**: Vat-stock chips count up and pop on gains with "+N" marginalia, the
+  ink gauge shimmers, unaffordable toolbox rows grey out, toasts land on a
+  brush-stroke tilt.
+- **Touch**: one finger uses the active tool, two fingers pinch-zoom and pan,
+  long-press rotates/cancels (with haptics where supported), and a mobile bar
+  (pan toggle, zoom, rotate/cancel, demo build, surge, fullscreen) appears on
+  coarse-pointer devices. Layout adapts down to phones; `touch-action: none`
+  and `overscroll-behavior: none` keep the Paper from fighting the browser.
 
 ### The asset set (Session 2)
 
@@ -88,9 +114,19 @@ npm run typecheck  # strict TS, both configs
 npm run lint       # eslint (typescript-eslint, strict)
 npm run build      # production bundle to dist/
 npm run preview    # serve the production build
+npm run test:e2e   # Playwright smoke (boot, demo factory, damage/patch)
 ```
 
-Controls: drag / WASD pan · wheel zoom · `R` new seed · `E` demo surge · `H` toggle HUD.
+Controls (desktop): drag / WASD pan · wheel zoom · `1-9/0/Q/P` tools · `B` demo build · `E` demo surge · `K` damage (debug) · `C` hue · `R` new seed · `H` toggle HUD.
+
+Controls (touch): one finger = active tool (drag paints channels) · two fingers = pan + pinch zoom · long-press = rotate machine / cancel tool · mobile bar = pan lock, zoom, demo, surge, fullscreen.
+
+## Deployment
+
+GitHub Pages deploys `dist/` on every push to `main` via
+`.github/workflows/deploy.yml` (Pages source = GitHub Actions). The Vite build
+uses `base: './'`, so the bundle also works from any static host or sub-path;
+all asset/HUD references resolve through `import.meta.env.BASE_URL`.
 
 ## Stack (GDD §18.1)
 
@@ -118,10 +154,11 @@ src/
     substances.ts     #   water / pigments / inks
     flow.ts           #   GDD §7 flow economy: channels, drops, machines, seats
   content/            # Zod-validated JSON (biomes + machines)
-  render/             # three.js presentation layer (flowView.ts = factory view)
-  ui/                 # DOM HUD (Toolbox, Vat stock, telemetry)
+  render/             # three.js presentation layer (flowView.ts = factory view,
+                      #   fx.ts = pooled particle/ripple/text/shake layer)
+  ui/                 # DOM HUD (Toolbox, Vat stock, telemetry, mobile bar)
   worker/             # flow-sim Web Worker + snapshot client (inline fallback)
-  app.ts              # bootstrap: sim -> snapshot -> render bridge
+  app.ts              # bootstrap: sim -> snapshot -> render bridge + FX wiring
 tests/                # vitest: determinism, mapgen, flow economy, soak
 tests/e2e/            # Playwright smoke
 docs/                 # GDD, architecture, roadmap

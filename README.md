@@ -8,17 +8,47 @@ You are a wandering calligrapher-warrior who paints a defense onto a scroll. Ink
 
 Full design: [`docs/GDD.md`](docs/GDD.md) · Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
-## Status — Session 1 of 6 complete
+## Status — Session 2 of 6 complete (art pass)
 
 | Session | Scope                                                                                          | State      |
 | ------- | ---------------------------------------------------------------------------------------------- | ---------- |
-| **1**   | **Foundation: deterministic sim core, procedural Panel generation, ink gray-box renderer, CI** | ✅ shipped |
-| 2       | Ink flow economy: channels, drops, back-pressure, machines, Sip & Shift seats                  | planned    |
-| 3       | Hero kit, statuses & reactions, Blots faction, Surge Director, one playable Panel              | planned    |
-| 4       | The deck: hand cycle, glyph/radical/dip/technique cards, Card Press, Breath                    | planned    |
-| 5       | Run structure: Scroll, node types, rewards, Seals, Critic's Review, bosses                     | planned    |
-| 6       | Production polish: wet-canvas shader, pentatonic audio, onboarding, packaging                  | planned    |
+| 1       | Foundation: deterministic sim core, procedural Panel generation, ink gray-box renderer, CI     | ✅ shipped |
+| **2**   | **Art pass: full sumi-e asset set, washi paper tiles, ink-channel ribbons, painted HUD, demo surge** | ✅ shipped |
+| 3       | Ink flow economy: channels, drops, back-pressure, machines, Sip & Shift seats                  | planned    |
+| 4       | Hero kit, statuses & reactions, Blots faction, Surge Director, one playable Panel              | planned    |
+| 5       | The deck: hand cycle, glyph/radical/dip/technique cards, Card Press, Breath                    | planned    |
+| 6       | Run structure, wet-canvas shader, pentatonic audio, onboarding, packaging                      | planned    |
 
+### The asset set (Session 2)
+
+Every sprite is generated in the sumi-e art direction of the key art, then
+processed into game-ready form (see "Art pipeline" below):
+
+- **World** — washi paper texture (per-tile UV patches), two parallax mountain
+  layers, maple/sakura trees, torii, five-story pagoda, arched bridge, pine
+  rocks, reeds, mist veils.
+- **Towers on the map** — ink well (spawn points), water pavilion, bamboo
+  watchtower, fire shrine, stone earth tower, gold armillary (each seated on
+  its pigment vein), inkstone heart with brush (the player base).
+- **The Bleed (demo)** — glossy ink blots, a burning blot, paper-white ghosts;
+  they march the nearest ink channel with squash-and-stretch and leave drying
+  ink trails (`E` toggles the surge).
+- **The hero** — the wandering painter, striding and painting ink swirls.
+- **Channels** — rivers render as continuous dark ink ribbons (Chaikin-smoothed
+  strips with five-tone vertex shading), decorated with brush strokes and gold
+  drops, exactly like the key art's walkways.
+- **UI** — scroll wave banner, brush-tool scroll, element banners, Five-Phases
+  wheel, five washi element cards (Water / Wood / Fire / Earth / Ink), hearts,
+  ink gauge.
+
+### Art pipeline
+
+`scripts/gen_sumi_assets.sh` (prompts, batched) → `scripts/process_sumi_assets.py`
+(border-connected white→alpha matting, trim, resize, icon-sheet slicing) →
+`public/assets/**`. Raw generations stay out of the repo (`artgen/` is
+git-ignored); the processed set is ~10 MB. Sprites render as camera-facing
+billboards tuned for the tilted ortho view; software renderers (headless CI)
+automatically drop pixel ratio.
 ## Quick start
 
 ```bash
@@ -31,7 +61,7 @@ npm run build      # production bundle to dist/
 npm run preview    # serve the production build
 ```
 
-Controls (gray-box): drag / WASD pan · wheel zoom · `R` new seed · `H` toggle HUD.
+Controls: drag / WASD pan · wheel zoom · `R` new seed · `E` demo surge · `H` toggle HUD.
 
 ## Stack (GDD §18.1)
 

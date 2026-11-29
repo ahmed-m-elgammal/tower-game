@@ -1,14 +1,16 @@
 /**
- * Gray-box map scene (Session 1): instanced ink tiles with a sumi edge
- * underlay (hand-drawn linework), plus 3D accents for Inkstone, Wells,
- * Springs, Veins, Groves and landmarks. The full wet-canvas / NPR shader
- * pipeline arrives in Session 6 (GDD §16.2).
+ * Paper scene (Session 2 art pass): instanced washi-paper tiles with
+ * hand-made fiber texture (per-instance UV offsets so no two tiles sample
+ * the same patch), sumi edge underlay, and spring water discs. Structures,
+ * props and channels render as sprites in dressing.ts; the full wet-canvas /
+ * NPR shader pipeline arrives in Session 6 (GDD §16.2).
  */
 
 import * as THREE from 'three';
 import type { GeneratedMap } from '../sim/mapgen';
 import { Terrain, World } from '../sim/world';
-import { COLORS, HUE_COLORS, tileDisplayColor } from './palette';
+import { COLORS, tileDisplayColor } from './palette';
+import type { AssetTextures } from './assets';
 
 const ELEVATION_STEP = 0.12;
 
@@ -20,7 +22,7 @@ export interface MapScene {
   dispose(): void;
 }
 
-export function buildMapScene(map: GeneratedMap): MapScene {
+export function buildMapScene(map: GeneratedMap, tex: AssetTextures): MapScene {
   const { world, meta } = map;
   const W = world.width;
   const H = world.height;
@@ -28,18 +30,43 @@ export function buildMapScene(map: GeneratedMap): MapScene {
 
   const tileY = (i: number): number => world.elevation[i] * ELEVATION_STEP;
 
-  // --- terrain tiles -------------------------------------------------------
+  // --- terrain tiles: paper fiber texture + per-tile wash tint ---------------
+  const paperTex = tex.paperTex;
+  paperTex.wrapS = THREE.RepeatWrapping;
+  paperTex.wrapT = THREE.RepeatWrapping;
+
   const tileGeo = new THREE.PlaneGeometry(1, 1);
   tileGeo.rotateX(-Math.PI / 2);
   const tileMat = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  // Each instance samples a different quadrant of the paper texture so the
+  // sheet never reads as tiling (onBeforeCompile injection, three r169).
+  tileMat.onBeforeCompile = (shader) => {
+    shader.uniforms.uvPatch = { value: 0.5 };
+    shader.vertexShader = shader.vertexShader
+      .replace(
+        '#include <common>',
+        '#include <common>\nattribute vec2 aUvOff;\nuniform float uvPatch;',
+      )
+      .replace(
+        '#include <map_vertex>',
+        '#include <map_vertex>\n#ifdef USE_MAP\n\tvMapUv = vMapUv * uvPatch + aUvOff;\n#endif',
+      );
+  };
   const tiles = new THREE.InstancedMesh(tileGeo, tileMat, W * H);
+
+  const uvOff = new Float32Array(W * H * 2);
+  for (let i = 0; i < W * H; i++) {
+    uvOff[i * 2] = ((Math.imul(i + 11, 73856093) >>> 0) % 16) / 16 * 0.75;
+    uvOff[i * 2 + 1] = ((Math.imul(i + 7, 19349663) >>> 0) % 16) / 16 * 0.75;
+  }
+  tileGeo.setAttribute('aUvOff', new THREE.InstancedBufferAttribute(uvOff, 2));
 
   const edgeGeo = new THREE.PlaneGeometry(1.1, 1.1);
   edgeGeo.rotateX(-Math.PI / 2);
   const edgeMat = new THREE.MeshBasicMaterial({
     color: COLORS.inkEdge,
     transparent: true,
-    opacity: 0.28,
+    opacity: 0.1,
   });
   const edges = new THREE.InstancedMesh(edgeGeo, edgeMat, W * H);
 
@@ -61,91 +88,25 @@ export function buildMapScene(map: GeneratedMap): MapScene {
   if (tiles.instanceColor) tiles.instanceColor.needsUpdate = true;
   group.add(edges, tiles);
 
-  // --- accents -------------------------------------------------------------
+  // --- accents kept from the gray-box (springs only) --------------------------
   const accents = new THREE.Group();
-
   const flat = (geo: THREE.BufferGeometry): THREE.BufferGeometry => {
     geo.rotateX(-Math.PI / 2);
     return geo;
   };
 
-  // Inkstone slab + seal rim
-  const inkX = meta.inkstone.x - W / 2 + 0.5;
-  const inkZ = meta.inkstone.y - H / 2 + 0.5;
-  const inkY = tileY(world.idx(meta.inkstone.x, meta.inkstone.y));
-  const slab = new THREE.Mesh(
-    new THREE.BoxGeometry(1.7, 0.55, 1.7),
-    new THREE.MeshLambertMaterial({ color: COLORS.inkstone }),
-  );
-  slab.position.set(inkX, inkY + 0.28, inkZ);
-  const rim = new THREE.Mesh(
-    flat(new THREE.RingGeometry(1.15, 1.32, 40)),
-    new THREE.MeshBasicMaterial({ color: COLORS.inkEdge }),
-  );
-  rim.position.set(inkX, inkY + 0.02, inkZ);
-  accents.add(slab, rim);
-
-  // Wells: indigo rings
-  const wellRingGeo = flat(new THREE.RingGeometry(0.5, 0.74, 32));
-  const wellCoreGeo = flat(new THREE.CircleGeometry(0.3, 24));
-  for (const w of meta.wells) {
-    const px = w.x - W / 2 + 0.5;
-    const pz = w.y - H / 2 + 0.5;
-    const py = tileY(world.idx(w.x, w.y)) + 0.02;
-    const ring = new THREE.Mesh(
-      wellRingGeo,
-      new THREE.MeshBasicMaterial({ color: COLORS.wellRim, side: THREE.DoubleSide }),
-    );
-    ring.position.set(px, py, pz);
-    const core = new THREE.Mesh(wellCoreGeo, new THREE.MeshBasicMaterial({ color: COLORS.well }));
-    core.position.set(px, py + 0.005, pz);
-    accents.add(ring, core);
-  }
-
-  // Springs: water discs
-  const springGeo = flat(new THREE.CircleGeometry(0.42, 24));
+  // Springs: pale water discs
+  const springGeo = flat(new THREE.CircleGeometry(0.36, 24));
+  const springMat = new THREE.MeshBasicMaterial({ color: COLORS.spring, transparent: true, opacity: 0.6 });
   for (const s of meta.springs) {
-    const px = s.x - W / 2 + 0.5;
-    const pz = s.y - H / 2 + 0.5;
-    const disc = new THREE.Mesh(springGeo, new THREE.MeshBasicMaterial({ color: COLORS.spring }));
-    disc.position.set(px, tileY(world.idx(s.x, s.y)) + 0.03, pz);
-    accents.add(disc);
-  }
-
-  // Veins: hue stones at centers
-  const veinStoneGeo = new THREE.BoxGeometry(0.34, 0.34, 0.34);
-  for (const v of meta.veins) {
-    const px = v.center.x - W / 2 + 0.5;
-    const pz = v.center.y - H / 2 + 0.5;
-    const stone = new THREE.Mesh(
-      veinStoneGeo,
-      new THREE.MeshLambertMaterial({ color: HUE_COLORS[v.hue] }),
-    );
-    stone.position.set(px, tileY(world.idx(v.center.x, v.center.y)) + 0.17, pz);
-    stone.rotation.y = v.center.x * 0.7;
-    accents.add(stone);
-  }
-
-  // Groves: darker discs
-  const groveGeo = flat(new THREE.CircleGeometry(0.38, 20));
-  for (const g of meta.groves) {
-    const disc = new THREE.Mesh(groveGeo, new THREE.MeshBasicMaterial({ color: COLORS.grove }));
+    const disc = new THREE.Mesh(springGeo, springMat);
     disc.position.set(
-      g.center.x - W / 2 + 0.5,
-      tileY(world.idx(g.center.x, g.center.y)) + 0.03,
-      g.center.y - H / 2 + 0.5,
+      s.x - W / 2 + 0.5,
+      tileY(world.idx(s.x, s.y)) + 0.03,
+      s.y - H / 2 + 0.5,
     );
     accents.add(disc);
   }
-
-  // Landmark seal-stones
-  const stoneGeo = new THREE.ConeGeometry(0.2, 0.4, 5);
-  for (const l of meta.landmarks) {
-    const stone = new THREE.Mesh(stoneGeo, new THREE.MeshLambertMaterial({ color: 0x8f8878 }));
-    stone.position.set(l.x - W / 2 + 0.5, tileY(world.idx(l.x, l.y)) + 0.2, l.y - H / 2 + 0.5);
-    accents.add(stone);
-  }
-
   group.add(accents);
 
   // --- hover outline ---------------------------------------------------------

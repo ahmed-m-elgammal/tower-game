@@ -8,19 +8,21 @@
 import { ElementHue, Terrain, type World } from '../sim/world';
 
 export const COLORS = {
-  paperLight: 0xf7f1e1,
-  paperMid: 0xefe7d2,
-  paperDeep: 0xe7dcc2,
+  paperLight: 0xf5eedd,
+  paperMid: 0xefe7d1,
+  paperDeep: 0xe8ddc3,
   inkEdge: 0x2b2620,
-  inkstone: 0x15151a,
-  well: 0x2a2140,
-  wellRim: 0x181227,
-  spring: 0x537aa8,
-  river: 0x7b8fa1,
-  rock: 0xb3a894,
-  grove: 0x4a6242,
-  reed: 0x97a06b,
-  mist: 0xe9e7dd,
+  /** Rivers read as ink channels (GDD §7): the glossy black walkways of the key art. */
+  channel: 0x25222a,
+  channelShore: 0x4a4450,
+  spring: 0xa9c2d4,
+  rock: 0xd9cfb9,
+  grove: 0xe0dfc1,
+  reed: 0xeae6c8,
+  mist: 0xf6f3e8,
+  well: 0x2e2838,
+  wellRim: 0x1c1826,
+  veinBase: 0xe8ddc3,
 } as const;
 
 /** Element hues (GDD §6): sumi black, malachite, cinnabar, ochre, pearl. */
@@ -32,12 +34,12 @@ export const HUE_COLORS: ReadonlyArray<number> = [
   0xcfc7b2, // Metal — shell white, pearl-gold
 ];
 
-const TIER_MUL = [1.0, 0.95, 0.9];
+const TIER_MUL = [1.0, 0.975, 0.95];
 
 /** Per-tile value jitter so the paper reads hand-made, not tiled. */
 function tileJitter(x: number, y: number): number {
   const h = (Math.imul(x, 73856093) ^ Math.imul(y, 19349663)) >>> 0;
-  return 1 + ((h % 13) - 6) / 160;
+  return 1 + ((h % 13) - 6) / 320;
 }
 
 function mixHex(a: number, b: number, t: number): number {
@@ -59,19 +61,20 @@ export function terrainColor(world: World, i: number): number {
   let hex: number;
   switch (world.terrain[i]) {
     case Terrain.Rock:
-      hex = COLORS.rock;
+      hex = mixHex(COLORS.rock, COLORS.paperMid, 0.25 + 0.1 * (2 - tier) / 2);
       break;
     case Terrain.Grove:
-      hex = COLORS.grove;
+      hex = mixHex(COLORS.grove, COLORS.paperLight, 0.3);
       break;
     case Terrain.Spring:
-      hex = COLORS.spring;
+      hex = mixHex(COLORS.spring, COLORS.paperLight, 0.35);
       break;
     case Terrain.River:
-      hex = mixHex(COLORS.river, COLORS.paperMid, 0.15 + 0.1 * (1 - tier / 2));
+      // wet-paper channel bed; the ink ribbon drawn on top carries the color
+      hex = mixHex(0xd9d2bf, COLORS.paperMid, 0.35 + 0.1 * (1 - tier / 2));
       break;
     case Terrain.Reed:
-      hex = COLORS.reed;
+      hex = mixHex(COLORS.reed, COLORS.paperLight, 0.2);
       break;
     case Terrain.Mist:
       hex = COLORS.mist;
@@ -80,12 +83,12 @@ export function terrainColor(world: World, i: number): number {
       hex = COLORS.well;
       break;
     case Terrain.Inkstone:
-      hex = COLORS.inkstone;
+      hex = 0x1d1a22;
       break;
     case Terrain.Vein: {
       const hue = world.veinHue[i];
       const hueHex = hue < HUE_COLORS.length ? HUE_COLORS[hue] : COLORS.rock;
-      hex = mixHex(hueHex, COLORS.rock, 0.45);
+      hex = mixHex(hueHex, COLORS.veinBase, 0.55);
       break;
     }
     default:

@@ -4,8 +4,6 @@ import './style.css';
 const container = document.getElementById('app');
 if (!container) throw new Error('missing #app container');
 
-const game = createGame(container);
-
 // Console/diagnostics hook (also used by automated smoke tests).
 declare global {
   interface Window {
@@ -14,12 +12,19 @@ declare global {
       tickCount(): number;
       mapHash(): string;
       regenerate(s: number): void;
+      actors(): unknown;
+      pathInfo(): unknown;
     };
   }
 }
-window.__sumi = {
-  seed: () => game.debug.seed,
-  tickCount: () => game.debug.tickCount,
-  mapHash: () => game.debug.mapHash,
-  regenerate: (s: number) => game.regenerate(s),
-};
+
+createGame(container).then((game) => {
+  window.__sumi = {
+    seed: () => game.debug.seed,
+    tickCount: () => game.debug.tickCount,
+    mapHash: () => game.debug.mapHash,
+    regenerate: (s: number) => game.regenerate(s),
+    actors: () => game.debug.actors,
+    pathInfo: () => game.debug.pathInfo,
+  };
+});

@@ -1,0 +1,79 @@
+{
+  "biomes": [
+    {
+      "id": "bamboo-hollow",
+      "name": "Bamboo Hollow",
+      "tier": 1,
+      "grid": [72, 40],
+      "hues": ["wood", "water", "earth"],
+      "soot": true,
+      "reeds": 0.07,
+      "mist": 0.02,
+      "rivers": 0.6,
+      "mountain": 0.25,
+      "wells": [2, 3],
+      "factions": ["blots", "erasers"],
+      "blurb": "Wood-rich hollow; Reeds everywhere. Blots and Erasers."
+    },
+    {
+      "id": "pine-cliffs",
+      "name": "Pine Cliffs",
+      "tier": 2,
+      "grid": [96, 54],
+      "hues": ["fire", "water", "earth"],
+      "soot": true,
+      "reeds": 0.015,
+      "mist": 0.025,
+      "rivers": 0.4,
+      "mountain": 0.85,
+      "wells": [2, 4],
+      "factions": ["blots", "thirst"],
+      "blurb": "Strong elevation, easy Soot, Cinnabar cliffs. Thirst Moths."
+    },
+    {
+      "id": "mirror-marsh",
+      "name": "Mirror Marsh",
+      "tier": 2,
+      "grid": [88, 48],
+      "hues": ["water", "metal", "wood"],
+      "soot": false,
+      "reeds": 0.05,
+      "mist": 0.03,
+      "rivers": 1.35,
+      "mountain": 0.2,
+      "wells": [3, 4],
+      "factions": ["blots", "splash"],
+      "blurb": "Rivers and shell beds. Tides flood low channels each Surge."
+    },
+    {
+      "id": "frost-plain",
+      "name": "Frost Plain",
+      "tier": 3,
+      "grid": [96, 54],
+      "hues": ["water", "metal", "earth"],
+      "soot": true,
+      "reeds": 0.0,
+      "mist": 0.04,
+      "rivers": 0.3,
+      "mountain": 0.5,
+      "wells": [2, 4],
+      "factions": ["erasers", "censors"],
+      "blurb": "Channels freeze without Fire on the line. Scarce Soot."
+    },
+    {
+      "id": "the-blank",
+      "name": "The Blank",
+      "tier": 5,
+      "grid": [104, 58],
+      "hues": ["water", "wood", "fire", "metal"],
+      "soot": true,
+      "reeds": 0.01,
+      "mist": 0.02,
+      "rivers": 0.5,
+      "mountain": 0.45,
+      "wells": [3, 4],
+      "factions": ["blots", "erasers", "censors"],
+      "blurb": "Bare paper at first; every Surge paints new terrain in."
+    }
+  ]
+}

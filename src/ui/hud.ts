@@ -95,7 +95,7 @@ export function createHud(root: HTMLElement, cb: HudCallbacks): Hud {
   wrap.innerHTML = `
     <div class="hud-wave" id="hud-wave">
       <div class="hud-wave-pips" id="hud-wave-pips"></div>
-      <div class="hud-wave-label" id="hud-wave-label">Ink flows — session 2</div>
+      <div class="hud-wave-label" id="hud-wave-label">Defend the Inkstone</div>
     </div>
 
     <div class="hud-elements" id="hud-elements"></div>
@@ -269,7 +269,7 @@ export function createHud(root: HTMLElement, cb: HudCallbacks): Hud {
 
       wavePips.innerHTML =
         Array.from({ length: 8 }, (_, i) => `<i class="${i < 2 ? 'spent' : i === 2 ? 'now' : ''}"></i>`).join('');
-      waveLabel.textContent = 'Ink flows — one substance';
+      waveLabel.textContent = 'Defend the Inkstone — foes march the earth roads';
 
       const hues = map.meta.hues.slice(0, 2);
       elementsEl.innerHTML = hues

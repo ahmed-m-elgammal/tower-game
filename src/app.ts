@@ -517,7 +517,7 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
     const w = map.world.width;
     const h = map.world.height;
     rig.setBounds(-w / 2 + 6, w / 2 - 6, -h / 2 + 6, h / 2 - 6);
-    rig.zoom = 0.95;
+    rig.zoom = 1.3;
     const spawn = mapScene.tileToWorld(map.meta.inkstone.x, map.meta.inkstone.y);
     rig.target.set(spawn.x, 0, spawn.z);
     rig.update();
@@ -837,6 +837,7 @@ export async function createGame(container: HTMLElement, opts: GameOptions = {})
       }
     }
     actors?.update(dtMs);
+    dressing?.update(dtMs);
     rig.update(dtMs);
     fx.update(dtMs, rig.target);
     fx.applyShake(rig.camera);

@@ -41,16 +41,18 @@ export function substanceColor(sub: number): number {
 }
 
 const MACHINE_BODY: Record<number, number> = {
-  [MachineKind.Kiln]: 0x3a3238,
-  [MachineKind.Quarry]: 0x55503f,
-  [MachineKind.Grinder]: 0x4a444c,
-  [MachineKind.Vat]: 0x39333e,
-  [MachineKind.Splitter]: 0x4c4650,
-  [MachineKind.Filter]: 0x4c4650,
-  [MachineKind.Sluice]: 0x2e2838,
-  [MachineKind.DewLure]: 0x5e6f7a,
-  [MachineKind.Seat]: 0x443e48,
-  [MachineKind.InkstoneVat]: 0x1d1a22,
+  // warm painted-stone bodies so machines read as built structures on the
+  // paper, with the element hue accents carrying the identity
+  [MachineKind.Kiln]: 0x8a6f62,
+  [MachineKind.Quarry]: 0x9d927b,
+  [MachineKind.Grinder]: 0x8e8792,
+  [MachineKind.Vat]: 0x7f7584,
+  [MachineKind.Splitter]: 0x948c98,
+  [MachineKind.Filter]: 0x948c98,
+  [MachineKind.Sluice]: 0x6e6478,
+  [MachineKind.DewLure]: 0x8fa3ad,
+  [MachineKind.Seat]: 0x867e8a,
+  [MachineKind.InkstoneVat]: 0x3a3542,
 };
 
 export interface GhostState {
@@ -213,7 +215,7 @@ export function createFlowView(
 
   // ------------------------------------------------------------------ drops
   // A paper-colored rim behind each drop keeps ink readable on ink ribbons.
-  const rimGeo = new THREE.CircleGeometry(0.16, 12);
+  const rimGeo = new THREE.CircleGeometry(0.23, 12);
   rimGeo.rotateX(-Math.PI / 2);
   const rimMat = new THREE.MeshBasicMaterial({ color: 0xefe6cf, transparent: true, opacity: 0.85 });
   disposables.push(rimGeo, rimMat);
@@ -223,7 +225,7 @@ export function createFlowView(
   rimMesh.count = 0;
   rimMesh.renderOrder = 6;
   group.add(rimMesh);
-  const dropGeo = new THREE.CircleGeometry(0.105, 12);
+  const dropGeo = new THREE.CircleGeometry(0.16, 12);
   dropGeo.rotateX(-Math.PI / 2);
   disposables.push(dropGeo);
   const dropMat = new THREE.MeshBasicMaterial({ transparent: true, opacity: 0.95 });
@@ -246,7 +248,20 @@ export function createFlowView(
     body.position.set(p.x, p.y, p.z);
     const bodyMat = new THREE.MeshBasicMaterial({ color: MACHINE_BODY[mv.kind] ?? 0x333333 });
     const hueMat = new THREE.MeshBasicMaterial({ color: HUE_COLORS[mv.hue] ?? 0x333333 });
-    disposables.push(bodyMat, hueMat);
+    // paper base disc so every machine reads as seated on the board
+    const baseDisc = new THREE.Mesh(
+      flat(new THREE.CircleGeometry(0.46, 18)),
+      new THREE.MeshBasicMaterial({ color: 0xe8dfc6, transparent: true, opacity: 0.85 }),
+    );
+    baseDisc.position.y = 0.012;
+    body.add(baseDisc);
+    const rimDisc = new THREE.Mesh(
+      flat(new THREE.RingGeometry(0.46, 0.5, 18)),
+      new THREE.MeshBasicMaterial({ color: 0x4a443c, transparent: true, opacity: 0.55 }),
+    );
+    rimDisc.position.y = 0.014;
+    body.add(rimDisc);
+    disposables.push(bodyMat, hueMat, baseDisc.material as THREE.Material, rimDisc.material as THREE.Material);
     const rig: MachineRig = {
       body,
       bx: p.x,

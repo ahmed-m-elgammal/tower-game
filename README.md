@@ -8,16 +8,16 @@ You are a wandering calligrapher-warrior who paints a defense onto a scroll. Ink
 
 Full design: [`docs/GDD.md`](docs/GDD.md) · Architecture: [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) · Plan: [`docs/ROADMAP.md`](docs/ROADMAP.md)
 
-## Status — Session 2 of 6 complete (art pass)
+## Status — Session 2 of 6 complete (ink flow economy)
 
-| Session | Scope                                                                                          | State      |
-| ------- | ---------------------------------------------------------------------------------------------- | ---------- |
-| 1       | Foundation: deterministic sim core, procedural Panel generation, ink gray-box renderer, CI     | ✅ shipped |
-| **2**   | **Art pass: full sumi-e asset set, washi paper tiles, ink-channel ribbons, painted HUD, demo surge** | ✅ shipped |
-| 3       | Ink flow economy: channels, drops, back-pressure, machines, Sip & Shift seats                  | planned    |
-| 4       | Hero kit, statuses & reactions, Blots faction, Surge Director, one playable Panel              | planned    |
-| 5       | The deck: hand cycle, glyph/radical/dip/technique cards, Card Press, Breath                    | planned    |
-| 6       | Run structure, wet-canvas shader, pentatonic audio, onboarding, packaging                      | planned    |
+| Session | Scope | State |
+| ------- | ----- | ----- |
+| 1       | Foundation: deterministic sim core, procedural Panel generation, ink gray-box renderer, CI | shipped |
+| 2a      | Art pass: full sumi-e asset set, washi paper tiles, ink-channel ribbons, painted HUD, demo surge | shipped |
+| **2b**  | **Ink flow economy: bitECS drops & machines, drag channels, back-pressure, Kiln/Quarry/Grinder/Vat, splitters/filters/sluices, Sip & Shift seats, flow worker, Playwright smoke** | shipped |
+| 3       | Hero kit, statuses & reactions, Blots faction, Surge Director, one playable Panel | planned |
+| 4       | The deck: hand cycle, glyph/radical/dip/technique cards, Card Press, Breath | planned |
+| 5       | Run structure, wet-canvas shader, pentatonic audio, onboarding, packaging | planned |
 
 ### The asset set (Session 2)
 
@@ -40,6 +40,35 @@ processed into game-ready form (see "Art pipeline" below):
 - **UI** — scroll wave banner, brush-tool scroll, element banners, Five-Phases
   wheel, five washi element cards (Water / Wood / Fire / Earth / Ink), hearts,
   ink gauge.
+
+### The flow economy (Session 2)
+
+One substance — ink — flows through the factory (GDD §7):
+
+- **Channels** are painted by dragging (1 Black per tile, +25% downhill,
+  uphill waits for the Session-4 Pump). Plain tiles admit 3 drops/s; the
+  Conduit upgrade doubles that.
+- **Substances**: raw water (springs), five pigments (Soot, Cinnabar,
+  Malachite, Ochre, Gofun) and five inks — the only thing Vats, glyphs and
+  cards accept. A **Grinder** pairs one water + one pigment into one ink drop
+  (1 s). Mixed hues share a line: consumers take what they want, the rest passes.
+- **Machines** (Toolbox, paid in Black): Kiln burns grove tiles (~120 Soot per
+  tile, then the tile turns to ash), Quarry drains vein pools (300-900),
+  Grinder, Vat (40 drops per hue), Splitter (even split), Filter (pass-hue
+  straight, rest sideways), Sluice (open/closed), Dew Lure (deliberate puddle
+  lure), and the **Glyph Seat**.
+- **Back-pressure**: full line ends and closed Sluices queue drops; producers
+  (kilns, quarries, grinders, seats) stall when their tile is blocked. Nothing
+  spills unless something is damaged - damaged tiles leak into **Puddles**
+  that act as lures until patched (1 Black).
+- **Sip & Shift seats** (§7.3): a Seat sips its own hue (+2 Charge, cap 6,
+  max 2 drops/s) and exhales 0.4 drops of the next hue in the generation
+  cycle downstream. Three or more generation-ordered seats on one line gain
+  **Harmony** (+15% fire rate); a closed ring of five in order is a **Perfect
+  Cycle** (+30% and Shift 0.6).
+- **The flow sim runs in a Web Worker** (inline fallback with identical
+  hashes); snapshots drive the renderer with interpolated drops. Determinism
+  is hash-checked, including a 600-drop soak well under the 4 ms/tick budget.
 
 ### Art pipeline
 
@@ -65,10 +94,11 @@ Controls: drag / WASD pan · wheel zoom · `R` new seed · `E` demo surge · `H`
 
 ## Stack (GDD §18.1)
 
-- **TypeScript (strict) + Vite + Vitest** — tooling
+- **TypeScript (strict) + Vite + Vitest + Playwright** — tooling
 - **three.js** — tilted orthographic renderer, instanced ink tiles (WebGL2)
-- **Custom deterministic sim** — fixed 30 Hz loop, typed arrays, seeded sfc32 streams
-- **Zod** — typed JSON content (biomes now; cards/seals later)
+- **Custom deterministic sim on bitECS** — fixed 30 Hz loop, SoA typed arrays,
+  seeded sfc32 streams, flow sim in a Web Worker
+- **Zod** — typed JSON content (biomes + flow tuning now; cards/seals later)
 
 The renderer is swappable; the sim is headless, deterministic and UI-free — nightly balance bots and replay-hash CI reuse it verbatim.
 
@@ -84,11 +114,16 @@ src/
     hash.ts           #   FNV-1a snapshot digests (replay CI)
     world.ts          #   tile grid, terrain, element hues
     mapgen.ts         #   GDD §12.2 pipeline + validation + retry
-  content/            # Zod-validated JSON (biomes)
-  render/             # three.js presentation layer
-  ui/                 # DOM HUD
+    ecs.ts            #   bitECS components (Drop, Machine, Puddle)
+    substances.ts     #   water / pigments / inks
+    flow.ts           #   GDD §7 flow economy: channels, drops, machines, seats
+  content/            # Zod-validated JSON (biomes + machines)
+  render/             # three.js presentation layer (flowView.ts = factory view)
+  ui/                 # DOM HUD (Toolbox, Vat stock, telemetry)
+  worker/             # flow-sim Web Worker + snapshot client (inline fallback)
   app.ts              # bootstrap: sim -> snapshot -> render bridge
-tests/                # vitest: determinism, mapgen invariants
+tests/                # vitest: determinism, mapgen, flow economy, soak
+tests/e2e/            # Playwright smoke
 docs/                 # GDD, architecture, roadmap
 ```
 

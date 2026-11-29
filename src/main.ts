@@ -14,6 +14,14 @@ declare global {
       regenerate(s: number): void;
       actors(): unknown;
       pathInfo(): unknown;
+      /** Session 2 flow-economy telemetry (drops, machines, stock, hash). */
+      flow(): unknown;
+      /** Scripted starter works near the Inkstone (demo + smoke test). */
+      buildDemo(): void;
+      /** Debug: tear a channel to demo leaks/puddles. */
+      damageRandomChannel(): void;
+      /** Debug/test: patch the first leak puddle. */
+      patchFirstPuddle(): void;
     };
   }
 }
@@ -26,5 +34,9 @@ createGame(container).then((game) => {
     regenerate: (s: number) => game.regenerate(s),
     actors: () => game.debug.actors,
     pathInfo: () => game.debug.pathInfo,
+    flow: () => game.debug.flow,
+    buildDemo: () => game.debug.buildDemo(),
+    damageRandomChannel: () => game.debug.damageRandomChannel(),
+    patchFirstPuddle: () => game.debug.patchFirstPuddle(),
   };
 });

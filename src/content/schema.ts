@@ -54,3 +54,66 @@ export type Biome = z.infer<typeof biomeSchema>;
 export const biomesFileSchema = z.object({
   biomes: z.array(biomeSchema).min(1),
 });
+
+// ---------------------------------------------------------------------------
+// Machine / flow tuning (Session 2, GDD §7.1–§7.4, §18.2 data-driven mandate)
+// ---------------------------------------------------------------------------
+
+const positive = z.number().positive();
+const nonNeg = z.number().nonnegative();
+
+export const machineKindNameSchema = z.enum([
+  'kiln',
+  'quarry',
+  'grinder',
+  'vat',
+  'sluice',
+  'splitter',
+  'filter',
+  'dewLure',
+  'seat',
+]);
+
+export const flowTuningSchema = z.object({
+  drop: z.object({ speed: positive, maxDrops: z.number().int().positive() }),
+  channel: z.object({
+    costPerTile: nonNeg,
+    capacityPerSecond: positive,
+    conduitCapacityPerSecond: positive,
+    conduitUpgradeCost: nonNeg,
+    downhillSpeedMul: positive,
+    reedCostMul: positive,
+  }),
+  machines: z.object({
+    kiln: z.object({ cost: nonNeg, emitInterval: positive, tileYield: positive, claimRadius: positive }),
+    quarry: z.object({ cost: nonNeg, emitInterval: positive }),
+    grinder: z.object({ cost: nonNeg, grindTime: positive, bufferCap: positive }),
+    vat: z.object({ cost: nonNeg, capacityPerHue: positive }),
+    sluice: z.object({ cost: nonNeg }),
+    splitter: z.object({ cost: nonNeg }),
+    filter: z.object({ cost: nonNeg }),
+    dewLure: z.object({ cost: nonNeg, puddleRadius: positive, lureStrength: positive }),
+    seat: z.object({
+      cost: nonNeg,
+      sipCharge: positive,
+      chargeCap: positive,
+      sipInterval: positive,
+      shiftPerSip: positive,
+      harmonyFireMul: positive,
+      cycleFireMul: positive,
+      cycleShiftPerSip: positive,
+      cycleChainLength: positive,
+    }),
+  }),
+  springs: z.object({ emitInterval: positive }),
+  inkstone: z.object({
+    trickleInterval: positive,
+    patchCost: nonNeg,
+    dismantleRefund: z.number().min(0).max(1),
+  }),
+  puddle: z.object({ growthPerSecond: nonNeg, maxRadius: positive, lureStrength: positive }),
+});
+
+export type FlowTuning = z.infer<typeof flowTuningSchema>;
+
+export const flowFileSchema = z.object(flowTuningSchema.shape);

@@ -66,6 +66,50 @@ A generated map exposes `meta` (scouting report data for the future Scroll) and
 a `hash` digest. Session 5 replaces the flood-fill with a solver bot that
 attempts a minimal viable defense within a budget band.
 
+## Flow economy (Session 2, GDD §7)
+
+`src/sim/flow.ts` runs the whole factory on bitECS (`src/sim/ecs.ts`):
+components `Drop`, `Machine`, `Puddle` in SoA typed arrays, iterated in dense
+creation order (independent of eid recycling). Channel state lives in per-tile
+typed arrays (`chan`, `chanDir`, `lastAdmit`, `machAt`, `waitingCount`).
+
+- **Movement**: drops advance `prog` through their tile at 4 tiles/s
+  (×1.25 entering a lower tier); the overshoot carries into the next tile so
+  no motion is lost. On arrival the tile's exit is resolved (machine-aware:
+  filters divert, splitters round-robin, sluices block) and entry is
+  attempted; a rejected entry marks the drop waiting (`st=1`) — the
+  back-pressure queue producers stall against.
+- **Capacity**: plain channel tiles admit one drop per 1/3 s (1/6 s with the
+  Conduit upgrade, tier 2), enforced by a per-tile `lastAdmit` timestamp.
+- **Machines intercept on entry**: Vats absorb ink (40 per hue) and pass
+  everything else; Grinders buffer water + one pigment and grind every 1 s;
+  Seats sip their own hue (+2 Charge, cap 6, 2/s gate) and accumulate Shift;
+  Kilns/Quarries drain claimed grove/vein pools. Producer timers count
+  integer ticks (f32-exact — no float drift).
+- **Substances** (`src/sim/substances.ts`): raw Water, five inks, five
+  pigments; `PIGMENT_TO_INK` encodes the palette pairing (Cinnabar→Fire,
+  Malachite→Wood, ...).
+- **Seat bonuses** (`recomputeSeats`, on structure edits): deterministic
+  downstream walk over channel dirs/splitters finds seat chains; ≥3 in
+  generation order → Harmony (fireMul 1.15); a closed ring of five in order →
+  Perfect Cycle (fireMul 1.3, shift 0.6).
+- **Commands** (`lay/place/erase/conduit/toggle/rotate/patch/damage` + the
+  dev-only `grant`) are validated and applied synchronously from the message
+  queue — replays are seed + command log; `hash()` folds channels, machine
+  scalars, drop bit-patterns, puddles and stock totals with FNV-1a.
+- **Worker**: `src/worker/sim.worker.ts` owns a FlowSim + FixedStepLoop
+  (setInterval pump) and posts a snapshot per tick; `chan`/`chanDir` ship only
+  when `structureRev` changed. `src/worker/client.ts` falls back to an inline
+  FlowSim with the same tick order (identical hashes) when workers fail.
+- **Presentation** (`src/render/flowView.ts`): ribbons per adjacent channel
+  pair (Chaikin strips shared with the river renderer), direction chevrons,
+  conduit gold rings, instanced drops with a paper rim, low-poly machine
+  accents (kiln ember, spinning grinder/quarry crystals, vat fill, sluice
+  bar, seat charge glow), growing puddles, and channel/machine build ghosts.
+
+Session 2 budget: the 600-drop soak averages well under the 4 ms/tick ceiling
+(tests/soak.test.ts).
+
 ## Content pipeline
 
 `src/content/biomes.json` + Zod schema, parsed at import (fail-fast). Session 4
@@ -111,3 +155,39 @@ headless sim soak tests (long runs, hash stability).
   — strict mode, noUnused*, noImplicitOverride are all on.
 - **bitECS deferred to Session 2**: entities (drops, enemies) arrive with the
   flow graph; typed arrays already power the tile grid.
+
+## Session 2 decisions & trade-offs
+
+- **Substance enum, not hue enum**: raw water, five inks and five pigments are
+  distinct substances; Vats pass water/pigments through ("take what they
+  want") which keeps the GDD's mixed-line rule honest.
+- **1 drop = 1 unit**: a grove tile yields ~120 Soot drops, a vein 300-900 —
+  consistent with GDD §7.1 numbers and §7.7's 1.4-1.8x supply band.
+- **Inkstone trickle interpreted literally**: the starter Vat tops up 1 Black
+  per 6 s (soft-lock protection); it respects the 40-per-hue cap.
+- **Uphill channels are rejected** until the Pump card exists (Session 4);
+  downhill +25% applies to the tile being entered.
+- **Tail-aim rule**: a drag's last tile aims along the last step only when it
+  had no direction — closing a drag can complete a ring without erasing flow.
+- **Machines keep the tile's existing channel direction** on placement; the
+  Rotate tool is the explicit re-aim. Terminal Vats are line ends
+  (pass-through drops queue there instead of bouncing).
+- **Splitter even-split** = deterministic round-robin over connected outputs
+  (fixed E/S/W/N order, entry side excluded); the cursor advances only on
+  successful sends.
+- **Perfect Cycle simplification**: detected as a closed downstream seat chain
+  of five in generation order (loops through splitters count via their
+  primary output). Harmony runs need three consecutive generation-ordered
+  seats.
+- **Producer timers count integer ticks** (30 Hz), exact in f32 — float
+  accumulation drift was producing off-by-one-tick emissions.
+- **Dismantle refunds half** the Black cost; Vat contents are lost when
+  destroyed (GDD §7.4). The dev-only `grant` command exists for the demo and
+  smoke tests; production play never tops up ink (Scroll rewards, Session 5).
+- **Snapshot discipline**: snapshots carry drop positions, machine views,
+  puddles, stock and events every tick; the large channel arrays ship only
+  when `structureRev` changes. The renderer rebuilds static geometry on that
+  revision.
+- **bitECS + dense lists**: components live in bitECS SoA arrays, but systems
+  iterate order-stable dense id lists so determinism never depends on eid
+  recycling internals.

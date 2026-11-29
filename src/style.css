@@ -505,3 +505,209 @@ body {
   opacity: 1;
   transform: translateX(-50%) translateY(0);
 }
+
+/* ---------------------------------------------------------------------------
+   Session 2 — Toolbox, Vat stock, telemetry, help strip
+--------------------------------------------------------------------------- */
+.hud-toolbox {
+  position: absolute;
+  left: 18px;
+  top: 120px;
+  width: 196px;
+  background:
+    linear-gradient(160deg, rgba(248, 242, 226, 0.94), rgba(238, 229, 205, 0.9));
+  border: 1px solid rgba(43, 38, 32, 0.35);
+  border-radius: 4px 14px 6px 12px;
+  box-shadow: 2px 3px 10px rgba(30, 26, 20, 0.18);
+  padding: 10px 10px 8px;
+  z-index: 5;
+}
+
+.hud-toolbox-title {
+  font-family: 'Songti SC', 'Noto Serif SC', serif;
+  font-size: 13px;
+  letter-spacing: 0.08em;
+  color: #2b2620;
+  margin-bottom: 8px;
+}
+
+.hud-toolbox-title span {
+  display: block;
+  font-size: 10px;
+  color: #6f6355;
+  letter-spacing: 0.02em;
+}
+
+.hud-toolbox-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 5px;
+}
+
+.hud-tool {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  background: rgba(255, 252, 240, 0.85);
+  border: 1px solid rgba(43, 38, 32, 0.3);
+  border-radius: 3px 8px 3px 8px;
+  padding: 5px 6px 4px;
+  cursor: pointer;
+  transition: transform 0.08s ease, background 0.12s ease;
+}
+
+.hud-tool b {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #2b2620;
+}
+
+.hud-tool i {
+  font-style: normal;
+  font-size: 9.5px;
+  color: #7a6c58;
+}
+
+.hud-tool u {
+  position: absolute;
+  right: 4px;
+  top: 3px;
+  text-decoration: none;
+  font-size: 9px;
+  color: #a09380;
+  border: 1px solid rgba(43, 38, 32, 0.25);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+.hud-tool:hover {
+  background: #fffaea;
+  transform: translateY(-1px);
+}
+
+.hud-tool.active {
+  background: #2b2620;
+  border-color: #2b2620;
+}
+
+.hud-tool.active b {
+  color: #f3ecda;
+}
+
+.hud-tool.active i,
+.hud-tool.active u {
+  color: #c9b98f;
+}
+
+.hud-hue {
+  margin-top: 8px;
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: rgba(255, 252, 240, 0.85);
+  border: 1px solid rgba(43, 38, 32, 0.3);
+  border-radius: 3px 8px 3px 8px;
+  padding: 5px 7px;
+  cursor: pointer;
+}
+
+.hud-hue em {
+  width: 13px;
+  height: 13px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(43, 38, 32, 0.5);
+}
+
+.hud-hue span {
+  font-size: 11.5px;
+  color: #2b2620;
+  flex: 1;
+  text-align: left;
+}
+
+.hud-hue u {
+  text-decoration: none;
+  font-size: 9px;
+  color: #a09380;
+  border: 1px solid rgba(43, 38, 32, 0.25);
+  border-radius: 3px;
+  padding: 0 3px;
+}
+
+.hud-stock {
+  position: absolute;
+  right: 18px;
+  top: 118px;
+  background:
+    linear-gradient(160deg, rgba(248, 242, 226, 0.94), rgba(238, 229, 205, 0.9));
+  border: 1px solid rgba(43, 38, 32, 0.35);
+  border-radius: 14px 4px 12px 6px;
+  box-shadow: 2px 3px 10px rgba(30, 26, 20, 0.18);
+  padding: 8px 10px;
+  z-index: 5;
+  min-width: 150px;
+}
+
+.hud-stock-title {
+  font-family: 'Songti SC', 'Noto Serif SC', serif;
+  font-size: 11px;
+  letter-spacing: 0.1em;
+  color: #6f6355;
+  margin-bottom: 6px;
+}
+
+.hud-stock-chips {
+  display: flex;
+  gap: 8px;
+}
+
+.hud-chip {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
+}
+
+.hud-chip em {
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(43, 38, 32, 0.45);
+  box-shadow: inset 0 0 3px rgba(255, 255, 255, 0.4);
+}
+
+.hud-chip b {
+  font-size: 11px;
+  color: #2b2620;
+  font-variant-numeric: tabular-nums;
+}
+
+.hud-help {
+  position: absolute;
+  bottom: 10px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 10.5px;
+  letter-spacing: 0.04em;
+  color: rgba(43, 38, 32, 0.62);
+  background: rgba(248, 242, 226, 0.72);
+  border-radius: 10px;
+  padding: 3px 12px;
+  z-index: 4;
+  white-space: nowrap;
+}
+
+.hud-hidden .hud-toolbox,
+.hud-hidden .hud-stock,
+.hud-hidden .hud-help {
+  opacity: 0;
+  pointer-events: none;
+}
+
+.hud-toolbox,
+.hud-stock,
+.hud-help {
+  transition: opacity 0.25s ease;
+}

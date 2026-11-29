@@ -16,18 +16,18 @@ Goal: everything future sessions build on, production-grade from day one.
 - HUD shell: seed/biome/hues/coverage readout, tick + fps, toast marginalia (§15.1 subset)
 - 35 tests: RNG/noise/loop/hash determinism + 12 mapgen invariants; live browser determinism check
 
-## Session 2 — Ink flow economy
+## Session 2 — Ink flow economy ✅
 
 Goal: the factory. One substance, flowing.
 
-- bitECS integration; entity model for drops and machines (§18.1)
-- Channel laying by drag, 4 tiles/s drop travel, 3 drops/s capacity, Conduit upgrade (§7.2)
-- Back-pressure: queueing, machine stalls, leak Puddles as lures (§7.2)
-- Machines in the Toolbox: Kiln (Soot ~120/tile), Quarry (vein pools 300–900), Grinder (1 water + 1 pigment → 1 ink, 1 s), Vat (40/hue), Inkstone starter Vat + spring trickle (§7.1, §7.4)
-- Splitters (even split), Filters (hue pass-through), Sluices (hero-toggleable), Dew Lures (§7.2)
-- Seats "Sip & Shift": +2 Charge per same-hue drop (cap 6, 2/s), Shift 0.4 downstream, Harmony +15%, Perfect Cycle +30%/0.6 (§7.3)
-- Drop-flow Web Worker + budget sim tick ≤ 4 ms (§18.2)
-- Playwright smoke test; sim soak test (600 drops, hash stability)
+- ✅ bitECS integration; entity model for drops and machines (§18.1)
+- ✅ Channel laying by drag, 4 tiles/s drop travel, 3 drops/s capacity, Conduit upgrade (§7.2)
+- ✅ Back-pressure: queueing, machine stalls, leak Puddles as lures (§7.2)
+- ✅ Machines in the Toolbox: Kiln (Soot ~120/tile), Quarry (vein pools 300–900), Grinder (1 water + 1 pigment → 1 ink, 1 s), Vat (40/hue), Inkstone starter Vat + spring trickle (§7.1, §7.4)
+- ✅ Splitters (even split), Filters (hue pass-through), Sluices (hero-toggleable), Dew Lures (§7.2)
+- ✅ Seats "Sip & Shift": +2 Charge per same-hue drop (cap 6, 2/s), Shift 0.4 downstream, Harmony +15%, Perfect Cycle +30%/0.6 (§7.3)
+- ✅ Drop-flow Web Worker + budget sim tick ≤ 4 ms (§18.2)
+- ✅ Playwright smoke test; sim soak test (600 drops, hash stability)
 
 ## Session 3 — The Brush and the Bleed
 

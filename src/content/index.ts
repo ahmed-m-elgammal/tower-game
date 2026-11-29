@@ -4,12 +4,23 @@
  */
 
 import rawBiomes from './biomes.json';
-import { biomesFileSchema, hueFromName, type Biome } from './schema';
+import rawFlow from './machines.json';
+import {
+  biomesFileSchema,
+  flowFileSchema,
+  hueFromName,
+  type Biome,
+  type FlowTuning,
+} from './schema';
 import { ElementHue } from '../sim/world';
 
 const biomesFile = biomesFileSchema.parse(rawBiomes);
+const flowTuning: FlowTuning = flowFileSchema.parse(rawFlow);
 
 export const BIOMES: ReadonlyArray<Biome> = biomesFile.biomes;
+
+/** Machine/flow tuning table (Session 2) — parsed at import, fail-fast. */
+export const FLOW: FlowTuning = flowTuning;
 
 export function getBiome(id?: string): Biome {
   if (id) {

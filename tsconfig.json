@@ -14,7 +14,11 @@
     "isolatedModules": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
-    "noEmit": true
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "bitecs": ["./node_modules/bitecs/dist/index.d.ts"]
+    }
   },
   "include": ["src", "tests"]
 }
